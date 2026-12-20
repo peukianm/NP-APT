@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": "Booking.com + Airbnb iCal",
-  "lastUpdated": "2026-12-19T22:56:58Z",
+  "lastUpdated": "2026-12-20T01:49:23Z",
   "horizonDays": 1473,
   "horizonStartDate": "2026-12-20",
   "calendarEndDate": "2030-12-31",
@@ -467,7 +467,8 @@
     "2028-06-15",
     "2028-06-16",
     "2028-06-17",
-    "2028-06-18"
+    "2028-06-18",
+    "2028-06-19"
   ],
   "notice": "Indicative only. Verify dates and prices on Booking.com or Airbnb."
 }
