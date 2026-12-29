@@ -11,7 +11,7 @@
     picker.setAttribute('role','dialog');
     picker.setAttribute('aria-label','Choose date');
     picker.hidden=true;
-    picker.innerHTML='<div class="bdp-heading"><button type="button" class="bdp-prev" aria-label="Previous month">‹</button><strong class="bdp-month"></strong><button type="button" class="bdp-next" aria-label="Next month">›</button><button type="button" class="bdp-close" aria-label="Close calendar">×</button></div><div class="bdp-jump"><select class="bdp-select-month"></select><select class="bdp-select-year"></select></div><div class="bdp-days" role="grid"></div>';
+    picker.innerHTML='<div class="bdp-heading"><button type="button" class="bdp-prev" aria-label="Previous month">‹</button><strong class="bdp-month"></strong><button type="button" class="bdp-next" aria-label="Next month">›</button><button type="button" class="bdp-close" aria-label="Close calendar">×</button></div><div class="bdp-jump"><select class="bdp-select-month"></select><select class="bdp-select-year"></select></div><div class="bdp-days" role="group"></div>';
     document.body.appendChild(picker);
     const prev=picker.querySelector('.bdp-prev'),next=picker.querySelector('.bdp-next');
     const closeBtn=picker.querySelector('.bdp-close');
@@ -49,6 +49,11 @@
     function render(){
       if(!field)return;
       const min=minimum(),max=maximum();
+      picker.setAttribute('aria-label',text('Επιλογή ημερομηνίας','Choose date'));
+      prev.setAttribute('aria-label',text('Προηγούμενος μήνας','Previous month'));
+      next.setAttribute('aria-label',text('Επόμενος μήνας','Next month'));
+      closeBtn.setAttribute('aria-label',text('Κλείσιμο ημερολογίου','Close calendar'));
+      grid.setAttribute('aria-label',text('Ημέρες μήνα','Days of month'));
       const minMonth=new Date(min.getFullYear(),min.getMonth(),1);
       const maxMonth=new Date(max.getFullYear(),max.getMonth(),1);
       if(month<minMonth)month=new Date(minMonth);if(month>maxMonth)month=new Date(maxMonth);
@@ -116,6 +121,18 @@
       input.addEventListener('click',()=>open(input));
       input.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '||e.key==='ArrowDown'){e.preventDefault();open(input);}});
     }
+    grid.addEventListener('keydown',e=>{
+      const offsets={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7};
+      if(!(e.key in offsets)||!e.target.matches('.bdp-day'))return;
+      const days=[...grid.querySelectorAll('.bdp-day')];
+      let index=days.indexOf(e.target)+offsets[e.key];
+      const step=offsets[e.key]>0?1:-1;
+      while(index>=0&&index<days.length&&days[index].disabled)index+=step;
+      if(index>=0&&index<days.length){e.preventDefault();days[index].focus();}
+    });
+    picker.addEventListener('focusout',()=>setTimeout(()=>{
+      if(!picker.hidden&&!picker.contains(document.activeElement)&&document.activeElement!==field)close(false);
+    },0));
     prev.addEventListener('click',()=>{month=new Date(month.getFullYear(),month.getMonth()-1,1);render();position()});
     next.addEventListener('click',()=>{month=new Date(month.getFullYear(),month.getMonth()+1,1);render();position()});
     function jump(){month=new Date(Number(yearSelect.value),Number(monthSelect.value),1);render();position()}
