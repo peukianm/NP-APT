@@ -101,3 +101,19 @@ p[data-i18n="photoNote"] { color: #53594e; }
 
 p[data-i18n="photoNote"] { color: #53594e !important; }
 .hero-content .btn { margin: 12px 5px 0; }
+
+/* Keep the policy links readable on the dark form and across narrow screens. */
+.guest-request-privacy a,
+.guest-request-privacy a:visited {
+  color: #f0d998;
+  text-decoration: underline;
+  text-underline-offset: .16em;
+}
+.guest-policy article { scroll-margin-top: 1rem; padding-block: 1rem 2rem; }
+.guest-policy article + article { border-top: 1px solid #87978b; }
+.guest-policy a { overflow-wrap: anywhere; }
+.guest-policy .policy-nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.guest-policy .policy-nav [aria-current="page"] { font-weight: 700; }
+.guest-policy a:focus-visible, .booking-date-popup :focus-visible { outline-color: #784b09 !important; }
+.guest-policy :is(header, footer) a:focus-visible { outline-color: #ffde93 !important; }
+.guest-policy footer { padding: 18px 22px; }

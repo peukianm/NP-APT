@@ -58,6 +58,9 @@ function renderAges(){
     label.append(name,input);agesContainer.appendChild(label);
   }
 }
+function showInstructions(){
+  estimate.textContent=tr('Επίλεξε ημερομηνίες και επισκέπτες και πάτησε «Υπολογισμός κόστους».','Choose dates and guests, then press Calculate cost.');
+}
 function reset(){
   active=null;
   summary.hidden=true;summary.textContent='';
@@ -65,7 +68,7 @@ function reset(){
   status.textContent='';
   captchaToken='';send.disabled=true;
   if(captchaWidgetId!==null&&window.turnstile)try{window.turnstile.reset(captchaWidgetId);}catch(e){}
-  estimate.textContent=tr('Επίλεξε ημερομηνίες και επισκέπτες και πάτησε «Υπολογισμός κόστους».','Choose dates and guests, then press Calculate cost.');
+  showInstructions();
 }
 async function json(url){
   const res=await fetch(url,{cache:'no-store'});
@@ -121,11 +124,18 @@ async function getOffer(){
   if(amount===null){say('Πληροφορίες σχετικά με την τιμολόγηση δεν είναι διαθέσιμες για τις συγκεκριμένες ημερομηνίες.','Pricing information is not available for the selected dates.');return null;}
   return {nights,guest,amount,fingerprint:[start.value,end.value,adults.value,children.value,guest.list.join(',')].join('|')};
 }
-function displayOffer(offer){
+function showEstimate(offer){
   const {nights,amount,guest}=offer;
-  summary.textContent=tr('Σύνολο διαμονής: '+money(amount)+' · '+nights.nights+' διανυκτερεύσεις · '+guest.a+' ενήλικες · '+guest.kids+' παιδιά. Η κράτηση επιβεβαιώνεται από τον οικοδεσπότη.','Stay total: '+money(amount)+' · '+nights.nights+' nights · '+guest.a+' adults · '+guest.kids+' children. The host must confirm the booking.');
+  const count=(n,one,many)=>n+' '+(n===1?one:many);
+  summary.textContent=tr(
+    'Ενδεικτικό κόστος '+money(amount)+' · '+count(nights.nights,'διανυκτέρευση','διανυκτερεύσεις')+' · '+count(guest.a,'ενήλικος','ενήλικες')+' · '+count(guest.kids,'παιδί','παιδιά'),
+    'Estimated cost '+money(amount)+' · '+count(nights.nights,'night','nights')+' · '+count(guest.a,'adult','adults')+' · '+count(guest.kids,'child','children')
+  );
+  estimate.textContent=tr('Ζητήστε την τελική τιμή από τον οικοδεσπότη. Δεν δεσμεύονται ημερομηνίες.','Ask the host for the final price. Dates are not held.');
+}
+function displayOffer(offer){
+  showEstimate(offer);
   summary.hidden=false;next.disabled=false;next.hidden=false;next.setAttribute("aria-disabled","false");
-  estimate.textContent=tr('Ενδεικτική τιμή μέσω site, χωρίς αυτόματη δέσμευση ημερομηνιών.','Indicative website rate; dates are not automatically reserved.');
   summary.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 for(const element of [start,end])for(const event of ['input','change'])element.addEventListener(event,reset);
@@ -149,14 +159,24 @@ function syncGuestCounts(changed){
   children.value=String(kids);
   renderAges();
   reset();
+  showCounts(a,kids,a!==oldAdults||kids!==oldChildren);
+  dates.dispatchEvent(new Event('booking-guests-change',{bubbles:true}));
+}
+function showCounts(a,kids,adjusted){
   const chosen=a+kids;
-  const adjusted=a!==oldAdults||kids!==oldChildren;
   guestNote.textContent=tr(
     'Σύνολο επισκεπτών: '+chosen+' / '+maxTotal+' · Τουλάχιστον 1 ενήλικος.'+(adjusted?' Οι επιλογές προσαρμόστηκαν στο όριο χωρητικότητας.':''),
     'Total guests: '+chosen+' / '+maxTotal+' · At least 1 adult required.'+(adjusted?' The selections were adjusted to the occupancy limit.':'')
   );
-  dates.dispatchEvent(new Event('booking-guests-change',{bubbles:true}));
 }
+document.querySelectorAll('.lang-switch button').forEach(button=>button.addEventListener('click',()=>{
+  showCounts(Number(adults.value),Number(children.value),false);
+  agesContainer.querySelectorAll('label span').forEach((span,i)=>{
+    span.textContent=tr('Ηλικία παιδιού ','Age of child ')+(i+1)+' *';
+  });
+  if(active)showEstimate(active);
+  else if(summary.hidden&&details.hidden)showInstructions();
+}));
 adults.addEventListener('change',()=>syncGuestCounts('adults'));
 children.addEventListener('change',()=>syncGuestCounts('children'));
 syncGuestCounts('adults');
@@ -211,12 +231,6 @@ function prepareCaptcha(){
   if(!sdk){sdk=document.createElement('script');sdk.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';sdk.async=true;sdk.dataset.bookingTurnstileSdk='';document.head.appendChild(sdk);}
   sdk.addEventListener('load',render,{once:true});
 }
-if(emailReady){
-  const note=form.querySelector('.direct-clarifier.lang-el');
-  if(note)note.textContent='Με την υποβολή θα σταλεί email στον οικοδεσπότη. Το κατάλυμα θα επικοινωνήσει μαζί σας για την ολοκλήρωση της κράτησης.';
-  const noteEnglish=form.querySelector('.direct-clarifier.lang-en');
-  if(noteEnglish)noteEnglish.textContent='Submitting sends an email to the host. The property will contact you to finalize the booking.';
-}
 form.addEventListener('submit',async event=>{
   event.preventDefault();
   if(send.disabled||!emailReady||!captchaToken){say('Η αποστολή αιτημάτων μέσω email δεν έχει ενεργοποιηθεί ακόμη. Παρακαλούμε επικοινωνήστε απευθείας μαζί μας.','Email requests have not been activated yet. Please contact the property directly.');return;}
@@ -247,11 +261,11 @@ form.addEventListener('submit',async event=>{
     const result=await response.json();
     if(result.success!==true)throw Error('Email not confirmed');
     status.textContent='';
-    say('Λάβαμε το αίτημά σας! Θα επικοινωνήσουμε άμεσα μαζί σας για την ολοκλήρωση της κράτησης.','We have received your booking request! We will contact you shortly to finalize your booking.');
+    say('Λάβαμε το αίτημά σας. Θα επικοινωνήσουμε μαζί σας για τη διαθεσιμότητα και την τελική τιμή. Η κράτηση δεν έχει επιβεβαιωθεί.','We received your enquiry. We will contact you about availability and the final price. Your stay is not yet confirmed.');
     active=null;next.disabled=true;details.hidden=true;
     status.scrollIntoView?.({behavior:'smooth',block:'center'});
   }catch(error){
-    say('Δεν επιβεβαιώθηκε η αποστολή του email. Το αίτημα ΔΕΝ έχει καταχωριστεί. Δοκιμάστε ξανά ή επικοινωνήστε μαζί μας.','Email delivery could not be confirmed. Your request was NOT recorded. Please try again or contact us.');
+    say('Δεν επιβεβαιώθηκε η αποστολή του email. Επικοινωνήστε μαζί μας για να ελέγξουμε αν λάβαμε το αίτημα.','Email delivery could not be confirmed. Contact us to check whether your enquiry arrived.');
   }finally{
     captchaToken='';send.disabled=true;
     if(captchaWidgetId!==null&&window.turnstile)try{window.turnstile.reset(captchaWidgetId);}catch(e){}
