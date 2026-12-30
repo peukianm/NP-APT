@@ -113,22 +113,30 @@
         current.focus({preventScroll:true});
       }
     }
+    function updateLabels(){
+      start.setAttribute('aria-label',text('Επιλογή ημερομηνίας άφιξης','Select check-in date'));
+      end.setAttribute('aria-label',text('Επιλογή ημερομηνίας αναχώρησης','Select check-out date'));
+    }
+    updateLabels();
     for(const input of [start,end]){
       input.readOnly=true;
       input.classList.add('calendar-date-input');
       input.setAttribute('aria-haspopup','dialog');
-      input.setAttribute('aria-label',input===start?text('Επιλογή ημερομηνίας άφιξης','Select check-in date'):text('Επιλογή ημερομηνίας αναχώρησης','Select check-out date'));
       input.addEventListener('click',()=>open(input));
       input.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '||e.key==='ArrowDown'){e.preventDefault();open(input);}});
     }
     grid.addEventListener('keydown',e=>{
       const offsets={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7};
-      if(!(e.key in offsets)||!e.target.matches('.bdp-day'))return;
-      const days=[...grid.querySelectorAll('.bdp-day')];
-      let index=days.indexOf(e.target)+offsets[e.key];
-      const step=offsets[e.key]>0?1:-1;
-      while(index>=0&&index<days.length&&days[index].disabled)index+=step;
-      if(index>=0&&index<days.length){e.preventDefault();days[index].focus();}
+      if(!Object.hasOwn(offsets,e.key)||!e.target.matches('.bdp-day'))return;
+      e.preventDefault();
+      const date=new Date(month.getFullYear(),month.getMonth(),Number(e.target.textContent)+offsets[e.key]);
+      if(date<minimum()||date>maximum())return;
+      if(date.getMonth()!==month.getMonth()||date.getFullYear()!==month.getFullYear()){
+        month=new Date(date.getFullYear(),date.getMonth(),1);
+        render();
+        position();
+      }
+      grid.querySelectorAll('.bdp-day')[date.getDate()-1].focus({preventScroll:true});
     });
     picker.addEventListener('focusout',()=>setTimeout(()=>{
       if(!picker.hidden&&!picker.contains(document.activeElement)&&document.activeElement!==field)close(false);
@@ -143,7 +151,10 @@
     window.addEventListener('resize',position);
     window.addEventListener('scroll',position,true);
     const switchers=document.querySelectorAll('.lang-switch button, #el, #en');
-    switchers.forEach(b=>b.addEventListener('click',()=>{if(!picker.hidden){render();position()}}));
+    switchers.forEach(b=>b.addEventListener('click',()=>{
+      updateLabels();
+      if(!picker.hidden){render();position()}
+    }));
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
