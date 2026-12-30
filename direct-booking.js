@@ -27,7 +27,11 @@ const money=x=>new Intl.NumberFormat(en()?'en-GB':'el-GR',{style:'currency',curr
 const iso=d=>d.toISOString().slice(0,10);
 const today=()=>{const d=new Date();return new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));};
 let active=null;
-function say(el,english){status.textContent=tr(el,english);}
+let statusMessage=['',''];
+function say(el='',english=''){
+  statusMessage=[el,english];
+  status.textContent=tr(el,english);
+}
 function parse(v){
   const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec((v||'').trim());if(!m)return null;
   const d=new Date(Date.UTC(Number(m[3]),Number(m[2])-1,Number(m[1])));
@@ -65,7 +69,7 @@ function reset(){
   active=null;
   summary.hidden=true;summary.textContent='';
   next.disabled=true;next.hidden=false;next.setAttribute("aria-disabled","true");details.hidden=true;
-  status.textContent='';
+  say();
   captchaToken='';send.disabled=true;
   if(captchaWidgetId!==null&&window.turnstile)try{window.turnstile.reset(captchaWidgetId);}catch(e){}
   showInstructions();
@@ -104,22 +108,30 @@ function price(stayInfo,guest,rateData){
   }
   return totalCents/100;
 }
-function ensureNoBlocked(stayInfo,cal){
+function hasBlockedNight(stayInfo,cal){
   const horizon=Number(cal.horizonDays)||240;
   const calendarEnd=new Date(Date.UTC(2031,0,1));
   const coverageEnd=cal.calendarEndDate==='2030-12-31'?calendarEnd:new Date(today().getTime()+horizon*86400000);
   if(stayInfo.b>calendarEnd||stayInfo.b>coverageEnd)throw Error('Dates beyond calendar horizon');
   const blocks=new Set(cal.blockedDates);
   for(let t=stayInfo.a.getTime();t<stayInfo.b.getTime();t+=86400000){
-    if(blocks.has(iso(new Date(t))))throw Error('Blocked date');
+    if(blocks.has(iso(new Date(t))))return true;
   }
+  return false;
 }
 async function getOffer(){
   const nights=stay(),guest=validGuests();
   if(!nights){say('Επίλεξε έγκυρες ημερομηνίες (dd/mm/yyyy) με αναχώρηση μετά την άφιξη.','Select valid dates (dd/mm/yyyy), with check-out after check-in.');return null;}
   if(!guest){say('Έλεγξε αριθμό ενηλίκων/παιδιών, τη συνολική χωρητικότητα (4) και τις ηλικίες των παιδιών.','Check the guest limits (4 total) and enter every child’s age.');return null;}
   const [rateData,calendar]=await Promise.all([currentRates(),currentAvailability()]);
-  ensureNoBlocked(nights,calendar);
+  if(hasBlockedNight(nights,calendar)){
+    // A night can also become unavailable during the final check before sending.
+    if(active)reset();
+    say('Το κατάλυμα δεν είναι διαθέσιμο για τις επιλεγμένες ημερομηνίες. Παρακαλούμε επιλέξτε διαφορετικές ημερομηνίες.',
+        'The property is not available for the selected dates. Please choose different dates.');
+    status.scrollIntoView?.({block:'nearest'});
+    return null;
+  }
   const amount=price(nights,guest,rateData);
   if(amount===null){say('Πληροφορίες σχετικά με την τιμολόγηση δεν είναι διαθέσιμες για τις συγκεκριμένες ημερομηνίες.','Pricing information is not available for the selected dates.');return null;}
   return {nights,guest,amount,fingerprint:[start.value,end.value,adults.value,children.value,guest.list.join(',')].join('|')};
@@ -170,6 +182,7 @@ function showCounts(a,kids,adjusted){
   );
 }
 document.querySelectorAll('.lang-switch button').forEach(button=>button.addEventListener('click',()=>{
+  status.textContent=tr(...statusMessage);
   showCounts(Number(adults.value),Number(children.value),false);
   agesContainer.querySelectorAll('label span').forEach((span,i)=>{
     span.textContent=tr('Ηλικία παιδιού ','Age of child ')+(i+1)+' *';
@@ -184,7 +197,7 @@ calculate.addEventListener('click',async()=>{
   reset();calculate.disabled=true;say('Ελέγχουμε διαθεσιμότητα και τιμές…','Checking availability and rates…');
   try{
     const offer=await getOffer();
-    if(offer){active=offer;status.textContent='';displayOffer(offer);}
+    if(offer){active=offer;say();displayOffer(offer);}
   }catch(e){
     if(e&&e.message==='NO_PRICING'){say('Πληροφορίες σχετικά με την τιμολόγηση δεν είναι διαθέσιμες για τις συγκεκριμένες ημερομηνίες.','Pricing information is not available for the selected dates.');}
     else{say('Ο υπολογισμός δεν ολοκληρώθηκε. Έλεγξε αν έχουν δημοσιευτεί οι τιμές και αν το ημερολόγιο είναι ενημερωμένο.','Cannot calculate right now. Check published rates and calendar freshness.');}
@@ -192,7 +205,7 @@ calculate.addEventListener('click',async()=>{
 });
 next.addEventListener('click',()=>{
   if(!active||next.disabled)return;
-  details.hidden=false;next.hidden=true;status.textContent='';
+  details.hidden=false;next.hidden=true;say();
   prepareCaptcha();
   if(dialog&&typeof dialog.showModal==='function')dialog.showModal();
   else details.scrollIntoView({behavior:'smooth',block:'nearest'});
@@ -260,7 +273,6 @@ form.addEventListener('submit',async event=>{
     if(!response.ok)throw Error('Email service rejected request');
     const result=await response.json();
     if(result.success!==true)throw Error('Email not confirmed');
-    status.textContent='';
     say('Λάβαμε το αίτημά σας. Θα επικοινωνήσουμε μαζί σας για τη διαθεσιμότητα και την τελική τιμή. Η κράτηση δεν έχει επιβεβαιωθεί.','We received your enquiry. We will contact you about availability and the final price. Your stay is not yet confirmed.');
     active=null;next.disabled=true;details.hidden=true;
     status.scrollIntoView?.({behavior:'smooth',block:'center'});
