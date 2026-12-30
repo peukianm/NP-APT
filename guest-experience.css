@@ -326,3 +326,33 @@ html[lang="el"] .lang-switch [lang="el"], html[lang="en"] .lang-switch [lang="en
 .booking-contact-dialog { color: var(--ink); }
 .mobile-booking-bar { border-top: 1px solid var(--line); box-shadow: 0 -4px 16px #422e2512; }
 .mobile-booking-bar a { color: white; }
+
+/* Direct links only. Social sites load after the guest follows a link. */
+.stay-social {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0;
+}
+.stay-social a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 15px;
+  box-sizing: border-box;
+  font: 600 .9375rem/1.35 system-ui, sans-serif;
+  text-decoration: none;
+  border-radius: 9px;
+}
+.stay-social svg { width: 19px; height: 19px; fill: currentColor; flex: none; }
+footer .stay-social a { color: var(--cream); border: 1px solid #fff5; }
+footer .stay-social a:hover { background: #ffffff19; border-color: var(--cream); }
+footer .stay-social a:focus-visible { outline: 3px solid #ffdaaa !important; outline-offset: 3px; }
+.guest-policy .stay-social, .guide-footer .stay-social { justify-content: flex-start; }
+#contact .stay-social { margin: 20px 0 0; }
+#contact .stay-social a { background: var(--clay); color: white; margin: 0; }
+#contact .stay-social a:hover { background: var(--brick); }
